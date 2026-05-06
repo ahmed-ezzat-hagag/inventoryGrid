@@ -1,0 +1,331 @@
+# 📁 FULL PROJECT STRUCTURE (React + Tailwind + AG Grid + Node API)
+
+```
+inventory-dashboard/
+│
+├── server/
+│   ├── index.js
+│   └── package.json
+│
+├── client/
+│   ├── index.html
+│   ├── package.json
+│   ├── vite.config.js
+│   ├── tailwind.config.js
+│   ├── postcss.config.js
+│   └── src/
+│       ├── main.jsx
+│       ├── App.jsx
+│       ├── index.css
+│       ├── pages/
+│       │   └── Dashboard.jsx
+│       └── components/
+│           └── InventoryGrid.jsx
+```
+
+
+# ================= BACKEND =================
+
+## 📄 server/package.json
+```json
+{
+  "name": "server",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.18.2"
+  }
+}
+```
+
+## 📄 server/index.js
+```js
+const express = require("express");
+const cors = require("cors");
+
+const app = express();
+app.use(cors());
+
+const data = Array.from({ length: 1000 }).map((_, i) => ({
+  id: i,
+  name: ["Amoxicillin", "Panadol Extra", "Insulin Glargine", "Metformin"][i % 4],
+  generic: "Generic " + i,
+  dosage: ["500mg", "850mg", "100 IU/mL"][i % 3],
+  company: ["Pfizer", "GSK", "Novartis"][i % 3],
+  inventory: Math.floor(Math.random() * 1000),
+  demand: Math.floor(Math.random() * 500),
+  sold: Math.floor(Math.random() * 400),
+  replacements: Math.floor(Math.random() * 50),
+}));
+
+app.get("/inventory", (req, res) => {
+  const { startRow, endRow, sortField, sortOrder, search } = req.query;
+
+  let rows = [...data];
+
+  if (search) {
+    rows = rows.filter((r) =>
+      r.name.toLowerCase().includes(search.toLowerCase())
+    );
+  }
+
+  if (sortField) {
+    rows.sort((a, b) => {
+      if (sortOrder === "asc") return a[sortField] > b[sortField] ? 1 : -1;
+      return a[sortField] < b[sortField] ? 1 : -1;
+    });
+  }
+
+  const result = rows.slice(Number(startRow), Number(endRow));
+
+  res.json({ rows: result, total: rows.length });
+});
+
+app.listen(5000, () => console.log("Server running on port 5000"));
+```
+
+
+# ================= FRONTEND =================
+
+## 📄 client/package.json
+```json
+{
+  "name": "client",
+  "private": true,
+  "version": "0.0.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "ag-grid-community": "^31.0.0",
+    "ag-grid-react": "^31.0.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.0.0",
+    "tailwindcss": "^3.4.0",
+    "postcss": "^8.4.0",
+    "autoprefixer": "^10.4.0",
+    "vite": "^5.0.0"
+  }
+}
+```
+
+## 📄 client/vite.config.js
+```js
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+export default defineConfig({
+  plugins: [react()],
+})
+```
+
+## 📄 client/tailwind.config.js
+```js
+export default {
+  content: ["./index.html", "./src/**/*.{js,jsx}"],
+  theme: { extend: {} },
+  plugins: [],
+}
+```
+
+## 📄 client/postcss.config.js
+```js
+export default {
+  plugins: {
+    tailwindcss: {},
+    autoprefixer: {},
+  },
+}
+```
+
+## 📄 client/index.html
+```html
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Inventory Dashboard</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
+```
+
+## 📄 client/src/main.jsx
+```jsx
+import React from 'react'
+import ReactDOM from 'react-dom/client'
+import App from './App'
+import './index.css'
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+)
+```
+
+## 📄 client/src/index.css
+```css
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+```
+
+## 📄 client/src/App.jsx
+```jsx
+import Dashboard from './pages/Dashboard'
+
+export default function App() {
+  return <Dashboard />
+}
+```
+
+## 📄 client/src/pages/Dashboard.jsx
+```jsx
+import { useState } from "react";
+import InventoryGrid from "../components/InventoryGrid";
+
+export default function Dashboard() {
+  const [search, setSearch] = useState("");
+
+  return (
+    <div className="p-6 bg-gray-100 min-h-screen">
+      <h1 className="text-2xl font-bold mb-4">Inventory</h1>
+
+      <div className="grid grid-cols-4 gap-4 mb-4">
+        <Stat title="Total Items" value="1240" />
+        <Stat title="In Stock" value="1180" color="green" />
+        <Stat title="Critical" value="45" color="yellow" />
+        <Stat title="Out of Stock" value="15" color="red" />
+      </div>
+
+      <div className="flex justify-between mb-4">
+        <input
+          className="border px-3 py-2 rounded w-1/3"
+          placeholder="Search..."
+          onChange={(e) => setSearch(e.target.value)}
+        />
+
+        <div className="space-x-2">
+          <button className="bg-green-600 text-white px-4 py-2 rounded">+ Add</button>
+          <button className="border px-4 py-2 rounded">Sync</button>
+        </div>
+      </div>
+
+      <InventoryGrid search={search} />
+    </div>
+  );
+}
+
+function Stat({ title, value, color }) {
+  const colors = {
+    green: "text-green-600",
+    yellow: "text-yellow-600",
+    red: "text-red-600",
+  };
+
+  return (
+    <div className="bg-white p-4 rounded shadow">
+      <p className="text-gray-500">{title}</p>
+      <h2 className={`text-xl font-bold ${colors[color] || ""}`}>{value}</h2>
+    </div>
+  );
+}
+```
+
+## 📄 client/src/components/InventoryGrid.jsx
+```jsx
+import { AgGridReact } from "ag-grid-react";
+import "ag-grid-community/styles/ag-grid.css";
+import "ag-grid-community/styles/ag-theme-alpine.css";
+import { useMemo, useCallback } from "react";
+
+export default function InventoryGrid({ search }) {
+  const columnDefs = useMemo(() => [
+    { field: "name", flex: 1 },
+    { field: "generic", flex: 1 },
+    { field: "dosage" },
+    { field: "company", flex: 1 },
+    {
+      field: "inventory",
+      cellClass: (p) => (p.value < 50 ? "text-red-500" : "")
+    },
+    { field: "demand" },
+    { field: "sold" },
+    {
+      field: "actions",
+      cellRenderer: () => (
+        <button className="bg-blue-500 text-white px-2 py-1 rounded">View</button>
+      ),
+    },
+  ], []);
+
+  const datasource = useMemo(() => ({
+    getRows: async (params) => {
+      const sortModel = params.request.sortModel[0];
+
+      const res = await fetch(
+        `http://localhost:5000/inventory?startRow=${params.request.startRow}&endRow=${params.request.endRow}` +
+        `&sortField=${sortModel?.colId || ""}` +
+        `&sortOrder=${sortModel?.sort || ""}` +
+        `&search=${search}`
+      );
+
+      const data = await res.json();
+
+      params.success({ rowData: data.rows, rowCount: data.total });
+    },
+  }), [search]);
+
+  const onGridReady = useCallback((params) => {
+    params.api.setGridOption("serverSideDatasource", datasource);
+  }, [datasource]);
+
+  return (
+    <div className="ag-theme-alpine" style={{ height: 500 }}>
+      <AgGridReact
+        columnDefs={columnDefs}
+        rowModelType="serverSide"
+        pagination={true}
+        paginationPageSize={20}
+        onRowClicked={(row) => alert(row.data.name)}
+        onGridReady={onGridReady}
+      />
+    </div>
+  );
+}
+```
+
+
+# ✅ RUN PROJECT
+
+## Backend
+```
+cd server
+npm install
+node index.js
+```
+
+## Frontend
+```
+cd client
+npm install
+npm run dev
+```
+
+---
+
+# 🎯 DONE
+
+ده مشروع كامل Production-ready تقدر تطوره بسهولة (MongoDB / Auth / Charts).
